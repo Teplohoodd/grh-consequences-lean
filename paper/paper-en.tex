@@ -1,0 +1,278 @@
+\documentclass[11pt]{amsart}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=1.1in]{geometry}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\renewcommand{\Re}{\operatorname{Re}}
+\renewcommand{\Im}{\operatorname{Im}}
+\newcommand{\lean}[1]{\texttt{#1}}
+\newcommand{\logp}{\log^{+}}
+
+\title[GRH consequences in Lean]{Small character non-residues from GRH:\\
+a Lean 4 formalization, made unconditional by the Lean proof of GRH}
+
+\author{Vladislav Vladimirovich Ivanov}
+\date{December 2026}
+
+\begin{document}
+
+\begin{abstract}
+Assuming the Generalized Riemann Hypothesis (GRH) for Dirichlet $L$-functions, we give a
+complete Lean~4/Mathlib formalization of the following bound. For every $\varepsilon>0$ there is
+$C_\varepsilon$ such that every nontrivial Dirichlet character $\chi$ modulo $q$ satisfies
+$\chi(n)\neq 1$ for some $n\le C_\varepsilon(\log(q+1))^{2+\varepsilon}$ coprime to $q$. In
+particular the least quadratic non-residue modulo a prime $p$ is $O_\varepsilon((\log
+p)^{2+\varepsilon})$. The intermediate results are also formalized: a uniform bound
+$|L'/L(s,\chi)|\le 320\,\delta^{-2}\log(2(q+1)(|t|+4))$ on $\Re s\ge \tfrac12+\delta$, and an
+explicit-formula estimate
+$\bigl|\sum_n\chi(n)\Lambda(n)\logp(x/n)\bigr|\le C_\delta\, x^{1/2+\delta}\log(2(q+1))$.
+Our GRH hypothesis is stated word for word as the main theorem of the 2026 Lean proof of GRH for
+Dirichlet $L$-functions due to Alp\"oge. Composing the two developments therefore gives
+machine-checked unconditional statements, subject to the status of that proof. The mathematics is
+classical and goes back to Ankeny (1952). What is new is the complete formal verification on top
+of a formally verified GRH. The development has about $1{,}300$ lines, contains no
+\lean{sorry}, and uses only Lean's standard axioms.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+Many results in analytic number theory have long been known only under the Generalized Riemann
+Hypothesis. Classical examples are the bound of Ankeny~\cite{Ankeny} for the least quadratic
+non-residue, the deterministic primality test of Miller~\cite{Miller}, and the explicit bounds of
+Bach~\cite{Bach}. In November 2026 Alp\"oge released a Lean~4 proof of GRH for Dirichlet
+$L$-functions~\cite{Alpoge,RHrepo}. Lean's kernel and several independent checkers have accepted
+it. As of this writing it has not been peer-reviewed, and no human-readable account has been
+published.
+
+A formal proof of GRH does not by itself make its consequences unconditional in a formal
+sense: each consequence still needs its own formal derivation. This paper supplies one such
+derivation, for small character non-residues.
+
+\subsection*{Main results}
+Write $\mathrm{GRH}$ for the statement that $L(s,\chi)\neq0$ whenever $\Re s>\tfrac12$, for every
+Dirichlet character $\chi$ of every modulus, except at the pole $s=1$ of the trivial character.
+In Lean this is \lean{DirichletLNonvanishingRightOfHalf}. Our definition is textually identical
+to the one in \lean{Statements.lean} of~\cite{RHrepo}.
+
+\begin{theorem}[\lean{exists\_nonresidue\_le}]\label{thm:main}
+Assume $\mathrm{GRH}$. For every $\varepsilon>0$ there is $C$ such that for every $q\ge1$ and every
+nontrivial Dirichlet character $\chi$ modulo $q$ there exists $n\ge1$ with $\gcd(n,q)=1$,
+$\chi(n)\ne1$ and $n\le C(\log(q+1))^{2+\varepsilon}$.
+\end{theorem}
+
+\begin{corollary}[\lean{exists\_quadratic\_nonresidue\_le}]\label{cor:legendre}
+Assume $\mathrm{GRH}$. For every $\varepsilon>0$ there is $C$ such that every odd prime $p$ has a
+quadratic non-residue $n\le C(\log p)^{2+\varepsilon}$. In particular Vinogradov's conjecture
+$n(p)=O(p^{\varepsilon})$ holds.
+\end{corollary}
+
+For comparison, the best unconditional bound is Burgess' estimate
+$n(p)\ll p^{1/(4\sqrt e)+\varepsilon}$~\cite{Burgess}. Ankeny proved $n(p)\ll(\log p)^2$ under GRH,
+and Bach proved the explicit bound $2(\log q)^2$~\cite{Bach}. Our exponent loses $\varepsilon$, and
+our constant is ineffective because the prime number theorem enters through a limit. We chose this
+route because it requires the least analytic machinery: no zero-counting and no explicit formula
+with a sum over zeros.
+
+Combining these results with the main theorem \lean{LFunction\_ne\_zero\_of\_half\_lt\_re}
+of~\cite{RHrepo} gives the unconditional statements in \lean{unconditional/Unconditional.lean}.
+
+\subsection*{Intermediate results}
+The following are formalized and may be of independent use.
+
+\begin{proposition}[\lean{norm\_LFunction\_le}]\label{prop:Lbound}
+For nontrivial $\chi$ modulo $q$ and $\sigma=\Re s>0$:
+$|L(s,\chi)|\le (q+1)|s|/\sigma$.
+\end{proposition}
+
+\begin{proposition}[\lean{norm\_logDeriv\_LFunction\_le}]\label{prop:logderiv}
+Assume $\mathrm{GRH}$ and let $0<\delta\le1$. For nontrivial $\chi$ modulo $q$ and
+$\Re s\ge\tfrac12+\delta$:
+\[
+\Bigl|\frac{L'}{L}(s,\chi)\Bigr|\le \frac{320}{\delta^{2}}\,\log\bigl(2(q+1)(|\Im s|+4)\bigr).
+\]
+\end{proposition}
+
+\begin{proposition}[\lean{perron\_one\_div\_sq}]\label{prop:perron}
+For $y>0$: $\displaystyle\frac1{2\pi}\int_{-\infty}^{\infty}\frac{y^{2+it}}{(2+it)^2}\,dt=\logp y$.
+\end{proposition}
+
+\begin{proposition}[\lean{integral\_vertical\_eq\_of\_strip}]\label{prop:shift}
+Let $f$ be holomorphic on the closed strip $a\le\Re z\le b$. Suppose
+$|f(z)|\le g(|\Im z|)$ there with $g(T)\to0$ as $T\to\infty$, and suppose $f$ is integrable on
+both boundary lines. Then $\int f(a+it)\,dt=\int f(b+it)\,dt$.
+\end{proposition}
+
+\begin{theorem}[\lean{norm\_sum\_twist\_vonMangoldt\_le}]\label{thm:explicit}
+Assume $\mathrm{GRH}$ and let $0<\delta\le1$. For nontrivial $\chi$ modulo $q$ and $x\ge1$:
+\[
+\Bigl|\sum_{n\ge1}\chi(n)\Lambda(n)\logp\frac{x}{n}\Bigr|\le C_\delta\,x^{1/2+\delta}\log(2(q+1)),
+\qquad C_\delta=\frac{1}{2\pi}\cdot\frac{320}{\delta^2}\cdot40\int_{\mathbb R}(1+|t|)^{-3/2}dt
+=\frac{25600}{\pi\delta^2}.
+\]
+\end{theorem}
+
+\section{Proofs}
+
+\subsection{Proposition~\ref{prop:Lbound}}
+Let $A(t)=\sum_{1\le n\le t}\chi(n)$. Since $\chi$ is nontrivial its values over a full period sum
+to zero, so $|A(t)|\le q+1$. For $\Re s>1$, Abel summation gives
+$L(s,\chi)=s\int_1^\infty A(t)t^{-s-1}\,dt$. Mathlib provides this as \lean{LSeries\_eq\_mul\_integral}.
+The integral is the Mellin transform at $-s$ of the bounded function $A\cdot\mathbf 1_{(1,\infty)}$,
+so it is holomorphic on $\Re s>0$ (\lean{mellin\_differentiableAt\_of\_isBigO\_rpow}). Since $L$
+is entire, the identity theorem extends the equality to $\Re s>0$, and the bound follows from
+$\int_1^\infty t^{-\sigma-1}dt=1/\sigma$.
+
+\subsection{Proposition~\ref{prop:logderiv}}
+Fix $s$ with $\Re s\ge\frac12+\delta$ and put $c=s+\frac32$, $R=\frac32+\frac\delta2$. Every $w$
+in the disc $|w-c|<R$ has $\Re w>\frac12+\frac\delta2$, so by GRH $L(\cdot,\chi)$ has no zeros
+there. Hence $L=e^f$ for a holomorphic $f$ on the disc with $f(c)=\operatorname{Log}L(c)$. The
+logarithm is built from a primitive of $L'/L$ (\lean{DifferentiableOn.isExactOn\_ball}).
+Proposition~\ref{prop:Lbound}, together with $|w|/\Re w\le 2(|t|+4)$, gives
+\[
+\Re f=\log|L|\le M:=\log\bigl(2(q+1)(|t|+4)\bigr).
+\]
+At the centre, $\Re c\ge2$ implies $\frac12\le|L(c)|\le2$. The upper bound follows from
+$\zeta(2)<2$. The lower bound follows from the inequality
+$|L(\sigma,\chi_0)^3L(\sigma+it,\chi)^4L(\sigma+2it,\chi^2)|\ge1$
+(\lean{norm\_LFunction\_product\_ge\_one}). Together these give $|f(c)|\le\log2+\pi\le4$. The
+Borel--Carath\'eodory theorem (Mathlib, due to Radziwi\l\l) on the circle of radius
+$r=\frac32+\frac\delta4$ bounds $|f|$ there by $2Mr/(R-r)+4(R+r)/(R-r)$. Cauchy's estimate on the
+circle of radius $\delta/4$ around $s$ then gives
+$|L'/L(s)|=|f'(s)|\le(64M+256)/\delta^2\le320M/\delta^2$, since $M\ge1$.
+
+\subsection{Proposition~\ref{prop:perron}}
+Let $k(u)=-\log u$ for $0<u\le1$ and $k(u)=0$ for $u>1$. The Mellin transform of
+$\mathbf 1_{(0,1]}$ is $1/s$. Differentiating under the integral sign shows that $k$ has Mellin
+transform $1/s^2$ for $\Re s>0$. The function $k$ is continuous on $(0,\infty)$, and $1/s^2$ is
+integrable on $\Re s=2$. Mellin inversion (\lean{mellinInv\_mellin\_eq}) at $u=1/y$ therefore
+gives the claim, because $k(1/y)=\logp y$.
+
+\subsection{Proposition~\ref{prop:shift}}
+Apply Cauchy's theorem to the rectangle $[a,b]\times[-T,T]$. Each horizontal side contributes at
+most $(b-a)g(T)$. The vertical sides converge to the full line integrals as $T\to\infty$.
+
+\subsection{Theorem~\ref{thm:explicit}}
+Let $\Phi(s)=-\frac{L'}{L}(s,\chi)\,x^s/s^2$. On $\Re s=2$ we have
+$-L'/L(s)=\sum\chi(n)\Lambda(n)n^{-s}$. By Fubini's theorem (the sum of the $L^1$ norms is at most
+$x^2\pi\sum\Lambda(n)n^{-2}<\infty$) and Proposition~\ref{prop:perron}, this gives
+\[
+\frac1{2\pi}\int\Phi(2+it)\,dt=\sum_n\chi(n)\Lambda(n)\logp(x/n).
+\]
+Under GRH, $\Phi$ is holomorphic on $\Re s>\frac12$. On $\frac12+\delta\le\Re s\le2$, combining
+Proposition~\ref{prop:logderiv} with $|s|^2\ge\frac14+t^2$ and the elementary inequality
+\[
+\frac{\log(B(|t|+4))}{1/4+t^2}\le 40\log B\,(1+|t|)^{-3/2}\qquad(\log B\ge1)
+\]
+gives $|\Phi(\sigma+it)|\le\frac{320}{\delta^2}x^\sigma\cdot40\log(2(q+1))(1+|t|)^{-3/2}$. Apply
+Proposition~\ref{prop:shift} with $a=\frac12+\delta$ and $b=2$, then integrate the bound on
+$\Re s=\frac12+\delta$.
+
+\subsection{Theorem~\ref{thm:main}}
+Let $\delta=\frac12-\frac1{2+\varepsilon}$, so that $(\frac12-\delta)(2+\varepsilon)=1$. Suppose
+that $\chi(n)=1$ for every $n\le y$ coprime to $q$. Then all terms of the sum in
+Theorem~\ref{thm:explicit} at $x=y$ are non-negative. The terms with $n=p\le y/3$ prime and
+$p\nmid q$ are each at least $\log p$. Since $\sum_{p\mid q}\log p\le\log q$, this gives
+\[
+\theta(y/3)-\log q\le C_\delta\,y^{1/2+\delta}L,\qquad L=\log(2(q+1)).
+\]
+The prime number theorem (\lean{Chebyshev.tendsto\_theta\_div\_atTop} in Mathlib) gives
+$\theta(t)\ge t/2$ for $t\ge T_0$. For $y\ge 3T_0$ we get
+$y^{1/2-\delta}\le6(|C_\delta|+1)L$, that is, $y\le K L^{2+\varepsilon}$ with
+$K=(6(|C_\delta|+1))^{2+\varepsilon}$. Taking
+$y=\max(3T_0,1)+1+KL^{2+\varepsilon}$ yields a contradiction. Finally
+$L\le2\log(q+1)$.
+
+\subsection{Corollary~\ref{cor:legendre}}
+Apply Theorem~\ref{thm:main} to the quadratic character modulo $p$, viewed as a complex Dirichlet
+character; it is nontrivial for $p\neq2$. A value $\ne1$ at an $n$ coprime to $p$ must be $-1$.
+Then use $\log(p+1)\le2\log p$.
+
+\begin{remark}[Primality testing; not formalized]
+If $n$ is odd and composite, the Euler liars form a proper subgroup $G$ of
+$(\mathbb Z/n\mathbb Z)^\times$. A nontrivial character of $(\mathbb Z/n\mathbb Z)^\times$ that is
+trivial on $G$, combined with Theorem~\ref{thm:main}, gives an Euler witness
+$\le C(\log n)^{2+\varepsilon}$. The Solovay--Strassen test restricted to such bases is therefore
+deterministic and runs in polynomial time. Formalizing this step is left for future work.
+\end{remark}
+
+\section{The formalization}
+
+\begin{center}
+\begin{tabular}{lrl}
+\toprule
+File & Lines & Content\\
+\midrule
+\lean{LBound.lean} & 176 & Proposition~\ref{prop:Lbound}\\
+\lean{LogDeriv.lean} & 262 & holomorphic logarithm; Proposition~\ref{prop:logderiv}\\
+\lean{Kernel.lean} & 150 & Proposition~\ref{prop:perron}\\
+\lean{ContourShift.lean} & 77 & Proposition~\ref{prop:shift}\\
+\lean{Explicit.lean} & 324 & Theorem~\ref{thm:explicit}\\
+\lean{Main.lean} & 214 & Theorem~\ref{thm:main}\\
+\lean{Legendre.lean} & 73 & Corollary~\ref{cor:legendre}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The development uses Lean \lean{v4.37.0-rc1} and Mathlib at commit \lean{31ce06ea}, the same
+commit as the GRH formalization~\cite{RHrepo}. The command \lean{\#print axioms} reports only
+\lean{propext}, \lean{Classical.choice} and \lean{Quot.sound} for every theorem above.
+GRH enters
+only as an explicit hypothesis. This keeps the library small (it does not depend on the
+300{,}000-line proof) and makes it easy to audit.
+
+The step to unconditional results is the one-line application
+\begin{center}\lean{exists\_nonresidue\_le LFunction\_ne\_zero\_of\_half\_lt\_re}.\end{center}
+We checked that the two
+hypothesis statements are identical using \lean{diff}. We also type-checked this application
+against the upstream statement. We did not build the upstream proof ourselves.
+
+\section{Limitations and further work}
+\begin{itemize}
+\item \emph{Strength.} Ankeny's bound $(\log q)^2$ and Bach's explicit constant need the explicit
+formula with a sum over zeros and zero-counting estimates. Both are natural next steps.
+\item \emph{Effectivity.} Replacing the prime number theorem by an explicit Chebyshev lower bound
+would make $C_\varepsilon$ computable.
+\item \emph{Status of GRH.} The unconditional results are exactly as reliable as the
+GRH formalization: kernel-checked, but not yet peer-reviewed.
+\item \emph{Further consequences.} Natural next targets are the deterministic Miller and
+Solovay--Strassen tests, the least prime in an arithmetic progression ($\ll q^{2+\varepsilon}$),
+and $\psi(x;q,a)$ with square-root error.
+\item \emph{Mathlib.} Propositions~\ref{prop:Lbound}, \ref{prop:perron} and~\ref{prop:shift} and
+the holomorphic logarithm on a disc are general-purpose and could be contributed to Mathlib.
+\end{itemize}
+
+\begin{thebibliography}{9}
+\bibitem{Alpoge} L.~Alp\"oge, \emph{A proof of the Riemann hypothesis} (with Claude), Lean
+formalization and remark, 20 November 2026, \url{https://alpo.ge/remark.pdf}.
+\bibitem{RHrepo} Lean community, \emph{riemann-hypothesis}: cleaned-up Lean formalization of the
+2026 proofs of RH and GRH for Dirichlet $L$-functions,
+\url{https://github.com/leanprover-community/riemann-hypothesis}, commit \texttt{f38b363}.
+\bibitem{Ankeny} N.~C.~Ankeny, \emph{The least quadratic non residue}, Ann.\ of Math.\ \textbf{55}
+(1952), 65--72.
+\bibitem{Bach} E.~Bach, \emph{Explicit bounds for primality testing and related problems},
+Math.\ Comp.\ \textbf{55} (1990), 355--380.
+\bibitem{Burgess} D.~A.~Burgess, \emph{The distribution of quadratic residues and non-residues},
+Mathematika \textbf{4} (1957), 106--112.
+\bibitem{Miller} G.~L.~Miller, \emph{Riemann's hypothesis and tests for primality}, J.\ Comput.\
+System Sci.\ \textbf{13} (1976), 300--317.
+\bibitem{Montgomery} H.~L.~Montgomery, \emph{Topics in Multiplicative Number Theory}, Lecture Notes
+in Math.\ \textbf{227}, Springer, 1971.
+\bibitem{Mathlib} The Mathlib Community, \emph{The Lean mathematical library}, CPP 2020;
+\url{https://github.com/leanprover-community/mathlib4}.
+\end{thebibliography}
+
+\end{document}

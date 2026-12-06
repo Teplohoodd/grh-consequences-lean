@@ -1,0 +1,67 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english,russian]{babel}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{3cm}
+{\large Контекст работы (организация, курс, проект)\par}
+\vspace{2cm}
+{\large Тип работы\par}
+\vspace{2cm}
+{\LARGE\bfseries Заголовок:\\ вторая строка заголовка\par}
+\vspace{2cm}
+{\large Автор: Фамилия Имя Отчество\par}
+\vfill
+{\large Город, год\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Введение}
+% 1) общая проблема; 2) что предлагает референт; 3) наша цель и рамки;
+% 4) почему не перенос, а адаптация; 5) предварительные результаты с числами.
+
+\section{Контекст}
+\subsection{Место работы в литературе и постановка вопроса}
+\textbf{Контекст:} % хронологическая цепочка
+\textit{TL;DR: A $\to$ B $\to$ C.}
+\subsection{Предпосылки}
+\begin{itemize}
+  \item предпосылка (что она даёт или исключает);
+\end{itemize}
+
+\section{Спецификация}
+\subsection{Объекты}
+\subsection{Формальная постановка}
+\subsection{Процедура}
+\subsection{Сверка с оригиналом}
+
+\section{Применение к нашему случаю}
+\subsection{Постановка вопроса}
+\subsection{Данные и инструменты}
+\subsection{Адаптация предпосылок}
+\subsection{Результаты}
+
+\section{Заключение}
+
+\begin{thebibliography}{99}
+\bibitem{ref} Автор. Название. Журнал, год.
+\end{thebibliography}
+
+\appendix
+\section{Данные и окружение}
+\section{Тесты и проверки}
+\section{Робастность}
+\section{Ограничения и направления дальнейших исследований}
+
+\end{document}

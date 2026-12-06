@@ -1,0 +1,536 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english,russian]{babel}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\newtheorem{theorem}{Теорема}
+\newtheorem{proposition}[theorem]{Утверждение}
+\newtheorem{corollary}[theorem]{Следствие}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Замечание}
+
+\renewcommand{\Re}{\operatorname{Re}}
+\renewcommand{\Im}{\operatorname{Im}}
+\newcommand{\lean}[1]{\texttt{#1}}
+\newcommand{\logp}{\log^{+}}
+\newcommand{\GRH}{\mathrm{GRH}}
+
+\hypersetup{
+  pdftitle={Следствия гипотезы Римана в Lean 4: наименьший невычет характера Дирихле},
+  pdfauthor={Иванов Владислав Владимирович},
+  pdfkeywords={GRH, Lean 4, Mathlib, least quadratic non-residue, Vinogradov conjecture, Ankeny}
+}
+
+\sloppy
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{3cm}
+{\large Препринт\par}
+\vspace{0.4cm}
+{\large Аналитическая теория чисел и формальная верификация\par}
+\vspace{2.5cm}
+{\LARGE\bfseries Следствия гипотезы Римана в Lean~4:\\[4pt]
+наименьший невычет характера Дирихле\\[4pt]
+и гипотеза Виноградова\par}
+\vspace{2.5cm}
+{\large Автор: Иванов Владислав Владимирович\par}
+\vfill
+{\large Декабрь 2026\par}
+\end{titlepage}
+
+\begin{otherlanguage}{english}
+\section*{Abstract}
+Assuming the Generalized Riemann Hypothesis (GRH) for Dirichlet $L$-functions, we give a
+complete Lean~4/Mathlib formalization of the bound: for every $\varepsilon>0$ there is
+$C_\varepsilon$ such that every nontrivial Dirichlet character $\chi$ modulo $q$ has
+$\chi(n)\ne1$ for some $n\le C_\varepsilon(\log(q+1))^{2+\varepsilon}$ coprime to $q$. In particular,
+the least quadratic non-residue modulo a prime $p$ is $O_\varepsilon((\log p)^{2+\varepsilon})$.
+The hypothesis is stated word for word as the main theorem of the 2026 Lean proof of GRH by
+Alp\"oge, so the two developments compose into unconditional machine-checked statements, subject
+to the status of that proof. The mathematics is classical (Ankeny, 1952). About 1{,}300 lines,
+no \texttt{sorry}, standard axioms only.
+\end{otherlanguage}
+
+\newpage
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{Введение}
+
+При работе с распределением простых чисел и характерами исследователи десятилетиями
+сталкиваются с одной и той же проблемой: значительная часть самых сильных результатов
+известна только при условии обобщённой гипотезы Римана (GRH). Оценка Анкени~\cite{Ankeny} для
+наименьшего квадратичного невычета, детерминированный тест простоты Миллера~\cite{Miller},
+явные оценки Баха~\cite{Bach} доказаны «по модулю GRH». Пока гипотеза не доказана, все эти
+результаты остаются условными, и вопрос о том, насколько им можно доверять, упирается в саму
+гипотезу.
+
+В ноябре 2026 года Алпёге опубликовал доказательство GRH для $L$-функций Дирихле, полностью
+записанное на языке Lean~4~\cite{Alpoge,RHrepo}. Ядро Lean и несколько независимых
+программ проверки доказательство приняли. На момент написания работы оно не прошло
+рецензирования, а изложения, рассчитанного на человека, не опубликовано.
+
+Здесь возникает вопрос, который легко упустить: формальное доказательство GRH \emph{само по
+себе} не делает её следствия формально безусловными. Каждое следствие нужно отдельно вывести в
+той же системе, из той же самой формулировки гипотезы. Основной целью данной работы является
+такой вывод для одного классического следствия: оценки наименьшего числа $n$, на котором
+нетривиальный характер Дирихле отличен от единицы. Мы ограничиваемся этим следствием
+осознанно: оно требует почти всего аналитического аппарата (оценки $L$-функций, формулу Перрона,
+сдвиг контура, теорему о простых числах), но при этом обходится без подсчёта нулей.
+
+Переносить готовое классическое доказательство «как есть» было бы наивно. Доказательство Анкени
+опирается на явную формулу с суммой по нулям $L$-функции и на оценки числа нулей в
+прямоугольниках, а в Mathlib этого аппарата пока нет. Поэтому схема доказательства была
+перестроена: вместо явной формулы с нулями используется ядро $1/s^2$ и сдвиг контура на прямую
+$\Re s=\tfrac12+\delta$, где по GRH нулей нет вовсе. За это приходится платить показателем.
+
+Полученный результат: для любого $\varepsilon>0$ наименьший квадратичный невычет по простому
+модулю $p$ не превосходит $C_\varepsilon(\log p)^{2+\varepsilon}$. Это на $\varepsilon$ слабее
+оценки Анкени $(\log p)^2$, но достаточно для гипотезы Виноградова $n(p)=O(p^{\varepsilon})$ в
+очень сильной форме. Формализация занимает около 1\,300 строк Lean, не содержит ни одного
+\lean{sorry} и использует только три стандартные аксиомы Lean. В сочетании с доказательством
+Алпёге результат становится безусловным, с той же оговоркой о статусе этого доказательства.
+
+%=====================================================================
+\section{Контекст}
+
+\subsection{Место работы в литературе и постановка вопроса}
+
+Центральный вопрос работы: насколько рано среди натуральных чисел встречается квадратичный
+невычет по модулю $p$, то есть число $n$, не являющееся квадратом по модулю $p$. Обозначим
+наименьшее такое число через $n(p)$.
+
+\textbf{Контекст:} В 1918 году Виноградов~\cite{Vinogradov} получил первую нетривиальную оценку
+$n(p)\ll p^{1/(2\sqrt e)+\varepsilon}$ и высказал гипотезу, что на самом деле
+$n(p)=O(p^{\varepsilon})$ для любого $\varepsilon>0$. В 1957 году Бёрджесс~\cite{Burgess}
+улучшил показатель до $1/(4\sqrt e)\approx0{,}152$. С тех пор \emph{безусловно} существенно
+продвинуться не удалось: гипотеза Виноградова до сих пор не доказана без дополнительных
+предположений.
+
+Совершенно иначе выглядит картина при GRH. Анкени~\cite{Ankeny} в 1952 году показал, что из GRH
+следует $n(p)\ll(\log p)^2$, то есть невычет встречается не на степенном, а на
+\emph{полилогарифмическом} расстоянии. Бах~\cite{Bach} в 1990 году сделал оценку явной:
+$n(p)\le2(\log p)^2$. Монтгомери~\cite{Montgomery} показал, что при GRH бесконечно часто
+$n(p)\gg\log p\log\log p$, так что показатель~2 нельзя заменить на~1. Оценки такого рода лежат
+в основе детерминированных тестов простоты: Миллер~\cite{Miller} вывел из GRH, что для проверки
+числа $N$ достаточно перебрать основания до $O((\log N)^2)$.
+
+Таким образом, вопрос об $n(p)$ всё это время был заперт за GRH. Доказательство Алпёге открывает
+дверь, но открывает её формально, в Lean, и потому пройти в неё тоже нужно формально.
+
+\textit{TL;DR: Виноградов дал первую оценку и поставил гипотезу $\to$ безусловно дальше Бёрджесса
+продвинуться не удалось $\to$ Анкени показал, что GRH даёт $(\log p)^2$ $\to$ в 2026 году GRH
+доказана в Lean $\to$ осталось формально вывести из неё следствие, что мы и делаем.}
+
+\subsection{Предпосылки}
+
+Работа опирается на следующие предпосылки.
+\begin{itemize}
+\item \textbf{GRH для $L$-функций Дирихле}: $L(s,\chi)\ne0$ при $\Re s>\tfrac12$ для любого
+характера Дирихле $\chi$ любого модуля, кроме полюса $s=1$ у тривиального характера. В Lean это
+\lean{DirichletLNonvanishingRightOfHalf}. Наше определение \emph{дословно} совпадает с
+определением в \lean{Statements.lean} репозитория~\cite{RHrepo} (проверено сравнением текста).
+Без этого состыковка с доказательством Алпёге была бы невозможна.
+\item \textbf{GRH входит как явная гипотеза}, а не как импорт чужого доказательства. Это делает
+библиотеку лёгкой (около 1\,300 строк вместо зависимости от 300\,000 строк) и позволяет
+проверять её независимо от статуса доказательства GRH.
+\item \textbf{Теорема о простых числах} в форме $\theta(x)/x\to1$ берётся из Mathlib:
+\begin{center}\lean{Chebyshev.tendsto\_theta\_div\_atTop}.\end{center}
+Она используется только как предел, что
+и делает итоговую константу неэффективной (см.\ раздел~\ref{sec:limits}).
+\item \textbf{Аксиомы Lean}: допускаются только стандартные \lean{propext},
+\lean{Classical.choice}, \lean{Quot.sound}. Никаких \lean{sorry} и собственных аксиом.
+\end{itemize}
+
+%=====================================================================
+\section{Спецификация доказательства}
+
+\subsection{Объекты}
+
+Для читателя, не работающего с аналитической теорией чисел, в таблице~\ref{tab:objects} кратко
+описаны основные объекты.
+
+\begin{table}[h]
+\centering
+\caption{Основные объекты работы}\label{tab:objects}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{10.6cm}}
+\toprule
+\textbf{Объект} & \textbf{Суть}\\
+\midrule
+Характер Дирихле $\chi$ по модулю $q$ & Мультипликативная функция на вычетах по модулю $q$,
+периодическая, со значениями в корнях из единицы и нулём на числах, не взаимно простых с $q$.
+Квадратичный характер (символ Лежандра) отвечает на вопрос «квадрат ли $n$ по модулю $p$».\\
+$L$-функция $L(s,\chi)$ & $\sum_{n\ge1}\chi(n)n^{-s}$ при $\Re s>1$, далее аналитическое
+продолжение. Её нули управляют распределением значений $\chi$ на простых.\\
+Функция Мангольдта $\Lambda(n)$ & $\log p$, если $n=p^k$, и $0$ иначе. Через неё
+$-L'/L(s,\chi)=\sum\chi(n)\Lambda(n)n^{-s}$.\\
+$\theta(x)$ & $\sum_{p\le x}\log p$, функция Чебышёва. Теорема о простых числах: $\theta(x)\sim x$.\\
+$n(\chi)$, $n(p)$ & Наименьшее $n$, взаимно простое с $q$, с $\chi(n)\ne1$; для символа
+Лежандра это наименьший квадратичный невычет.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Формулировки результатов}
+
+\begin{theorem}[\lean{exists\_nonresidue\_le}]\label{thm:main}
+Пусть верна GRH. Для любого $\varepsilon>0$ существует $C$ такое, что для любого $q\ge1$ и любого
+нетривиального характера Дирихле $\chi$ по модулю $q$ найдётся $n\ge1$, $\gcd(n,q)=1$, с
+$\chi(n)\ne1$ и
+\begin{equation}\label{eq:main}
+n\le C\,(\log(q+1))^{2+\varepsilon}.
+\end{equation}
+\end{theorem}
+
+\begin{corollary}[\lean{exists\_quadratic\_nonresidue\_le}]\label{cor:legendre}
+Пусть верна GRH. Для любого $\varepsilon>0$ существует $C$ такое, что у любого нечётного простого
+$p$ есть квадратичный невычет $n\le C(\log p)^{2+\varepsilon}$. В частности, верна гипотеза
+Виноградова $n(p)=O(p^\varepsilon)$.
+\end{corollary}
+
+По дороге доказываются и формализуются промежуточные утверждения, полезные сами по себе.
+
+\begin{proposition}[\lean{norm\_LFunction\_le}, без GRH]\label{prop:Lbound}
+Для нетривиального $\chi$ по модулю $q$ и $\sigma=\Re s>0$:
+\begin{equation}\label{eq:Lbound}
+|L(s,\chi)|\le\frac{(q+1)|s|}{\sigma}.
+\end{equation}
+\end{proposition}
+
+\begin{proposition}[\lean{norm\_logDeriv\_LFunction\_le}]\label{prop:logderiv}
+Пусть верна GRH и $0<\delta\le1$. Для нетривиального $\chi$ по модулю $q$ и
+$\Re s\ge\tfrac12+\delta$:
+\begin{equation}\label{eq:logderiv}
+\Bigl|\frac{L'}{L}(s,\chi)\Bigr|\le\frac{320}{\delta^2}\log\bigl(2(q+1)(|\Im s|+4)\bigr).
+\end{equation}
+\end{proposition}
+
+\begin{proposition}[\lean{perron\_one\_div\_sq}, без GRH]\label{prop:perron}
+Для $y>0$:
+\begin{equation}\label{eq:perron}
+\frac1{2\pi}\int_{-\infty}^{\infty}\frac{y^{2+it}}{(2+it)^2}\,dt=\logp y .
+\end{equation}
+\end{proposition}
+
+\begin{proposition}[\lean{integral\_vertical\_eq\_of\_strip}, без GRH]\label{prop:shift}
+Пусть $f$ голоморфна в замкнутой полосе $a\le\Re z\le b$, $|f(z)|\le g(|\Im z|)$ с
+$g(T)\to0$ при $T\to\infty$, и $f$ интегрируема на обеих граничных прямых. Тогда
+$\int f(a+it)\,dt=\int f(b+it)\,dt$.
+\end{proposition}
+
+\begin{theorem}[\lean{norm\_sum\_twist\_vonMangoldt\_le}]\label{thm:explicit}
+Пусть верна GRH и $0<\delta\le1$. Для нетривиального $\chi$ по модулю $q$ и $x\ge1$:
+\begin{equation}\label{eq:explicit}
+\Bigl|\sum_{n\ge1}\chi(n)\Lambda(n)\logp\frac{x}{n}\Bigr|\le C_\delta\,x^{1/2+\delta}\log(2(q+1)),
+\qquad C_\delta=\frac{25600}{\pi\delta^2}.
+\end{equation}
+\end{theorem}
+
+Если переводить с математического языка на обычный, то теорема~\ref{thm:explicit} говорит
+следующее: сумма значений характера по простым числам до $x$ (с весами) растёт не быстрее
+$x^{1/2+\delta}$, то есть значения $\chi$ на простых «гасят» друг друга почти так же хорошо, как
+случайные знаки. Если бы $\chi$ равнялся единице на всех числах до $y$, то на отрезке до $y$
+никакого гашения не было бы, и сумма была бы порядка $y$. Сравнивая $y$ и $y^{1/2+\delta}$,
+получаем, что $y$ не может быть больше полилогарифма от $q$.
+
+\subsection{Процедура доказательства}
+
+Доказательство теоремы~\ref{thm:main} состоит из пяти шагов.
+\begin{enumerate}
+\item \textbf{Оценка $L$ сверху} (утверждение~\ref{prop:Lbound}) без всяких гипотез, через
+суммирование Абеля.
+\item \textbf{Оценка $L'/L$} (утверждение~\ref{prop:logderiv}): по GRH в круге справа от прямой
+$\Re s=\tfrac12$ у $L$ нет нулей, поэтому существует голоморфный логарифм $\log L$. Его
+вещественная часть ограничена сверху по шагу~1, и теорема Бореля--Каратеодори с оценкой Коши
+даёт оценку производной.
+\item \textbf{Формула Перрона} для ядра $1/s^2$ (утверждение~\ref{prop:perron}) превращает сумму
+$\sum\chi(n)\Lambda(n)\logp(x/n)$ в интеграл от $-\frac{L'}{L}(s)\,x^s/s^2$ по прямой $\Re s=2$.
+\item \textbf{Сдвиг контура} (утверждение~\ref{prop:shift}) на прямую $\Re s=\tfrac12+\delta$.
+Подынтегральная функция там голоморфна по GRH, и оценка шага~2 даёт
+теорему~\ref{thm:explicit}.
+\item \textbf{Нижняя оценка через теорему о простых числах.} Если $\chi(n)=1$ для всех $n\le y$,
+то сумма в~\eqref{eq:explicit} при $x=y$ не меньше $\theta(y/3)-\log q\approx y/3$. Это
+противоречит~\eqref{eq:explicit}, как только $y$ больше $K(\log q)^{2+\varepsilon}$.
+\end{enumerate}
+
+Ключевые выкладки по шагам приведены ниже; полные доказательства находятся в файлах Lean.
+
+\textbf{Шаг 1.} Пусть $A(t)=\sum_{n\le t}\chi(n)$. Поскольку $\chi$ нетривиален, сумма по
+полному периоду равна нулю, и $|A(t)|\le q+1$. При $\Re s>1$ суммирование Абеля даёт
+$L(s,\chi)=s\int_1^\infty A(t)t^{-s-1}dt$. Интеграл есть преобразование Меллина ограниченной
+функции, поэтому голоморфен при $\Re s>0$. По теореме единственности равенство продолжается
+на $\Re s>0$, откуда~\eqref{eq:Lbound}.
+
+\textbf{Шаг 2.} Положим $c=s+\tfrac32$, $R=\tfrac32+\tfrac\delta2$. В круге $|w-c|<R$
+выполнено $\Re w>\tfrac12+\tfrac\delta2$, и по GRH $L$ там не обращается в нуль. Логарифм
+строится как первообразная $L'/L$. По~\eqref{eq:Lbound} $\Re\log L\le
+M:=\log(2(q+1)(|t|+4))$. В центре $\tfrac12\le|L(c)|\le2$: верхняя оценка следует из
+$\zeta(2)<2$, нижняя из неравенства $3$--$4$--$1$. Теорема Бореля--Каратеодори на окружности
+радиуса $\tfrac32+\tfrac\delta4$ и оценка Коши на окружности радиуса $\delta/4$ дают
+$|L'/L(s)|\le(64M+256)/\delta^2\le320M/\delta^2$.
+
+\textbf{Шаги 3--4.} Функция $k(u)=\logp(1/u)$ имеет преобразование Меллина $1/s^2$, обращение
+Меллина даёт~\eqref{eq:perron}. Перестановка суммы и интеграла обоснована теоремой Фубини
+(сумма $L^1$-норм не больше $\pi x^2\sum\Lambda(n)n^{-2}<\infty$). На прямой
+$\Re s=\tfrac12+\delta$ подынтегральная функция оценивается через~\eqref{eq:logderiv} и
+неравенство $\log(B(|t|+4))/(\tfrac14+t^2)\le40\log B\,(1+|t|)^{-3/2}$, интеграл от
+$(1+|t|)^{-3/2}$ равен~4. Отсюда $C_\delta=\frac{1}{2\pi}\cdot\frac{320}{\delta^2}\cdot40\cdot4
+=\frac{25600}{\pi\delta^2}$.
+
+\textbf{Шаг 5.} Берём $\delta=\tfrac12-\tfrac1{2+\varepsilon}$, так что
+$(\tfrac12-\delta)(2+\varepsilon)=1$. Если $\chi(n)=1$ при всех $n\le y$, $\gcd(n,q)=1$, то все
+слагаемые неотрицательны, а простые $p\le y/3$, $p\nmid q$ дают вклад не меньше $\log p$. С
+учётом $\sum_{p\mid q}\log p\le\log q$:
+\begin{equation}\label{eq:lower}
+\theta(y/3)-\log q\le C_\delta\,y^{1/2+\delta}L,\qquad L=\log(2(q+1)).
+\end{equation}
+По теореме о простых числах $\theta(t)\ge t/2$ при $t\ge T_0$, и~\eqref{eq:lower} даёт
+$y\le KL^{2+\varepsilon}$ с $K=(6(|C_\delta|+1))^{2+\varepsilon}$. Взяв $y$ чуть больше,
+получаем противоречие. Следствие~\ref{cor:legendre} получается подстановкой квадратичного
+характера: значение $\ne1$ на взаимно простом с $p$ числе обязано быть $-1$.
+
+\subsection{Сверка с классическим доказательством}
+
+Наша схема повторяет общую логику Анкени (оценка суммы по простым с характером, затем
+противоречие с теоремой о простых числах), но отличается в двух местах. Сводка расхождений дана
+в таблице~\ref{tab:compare}.
+
+\begin{table}[h]
+\centering
+\caption{Сравнение с доказательством Анкени}\label{tab:compare}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{4.8cm}>{\raggedright\arraybackslash}p{6.4cm}}
+\toprule
+\textbf{Элемент} & \textbf{Анкени (1952)} & \textbf{Данная работа}\\
+\midrule
+Аналитический инструмент & Явная формула с суммой по нулям $L(s,\chi)$ & Ядро $1/s^2$ и сдвиг
+контура на $\Re s=\tfrac12+\delta$, нули не участвуют\\
+Нужен подсчёт нулей & Да, $N(T,\chi)\ll T\log(qT)$ & Нет\\
+Показатель & $2$ & $2+\varepsilon$\\
+Константа & Эффективна (явная у Баха) & Неэффективна (теорема о простых числах через предел)\\
+Проверка & Рецензирование & Ядро Lean\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Потеря $\varepsilon$ объясняется тем, что без нулей мы не можем сдвинуть контур до самой прямой
+$\Re s=\tfrac12$: оценка~\eqref{eq:logderiv} вырождается при $\delta\to0$ как $\delta^{-2}$.
+Анкени же доходит до критической прямой, явно учитывая вклад нулей. Это ожидаемая и осознанная
+плата за то, что не нужно формализовывать подсчёт нулей.
+
+%=====================================================================
+\section{Формализация}
+
+\subsection{Постановка вопроса}
+
+Для классической математики доказательство, приведённое выше, хорошо известно, и вопрос «верно
+ли оно» не стоит. Вопрос стоит иначе: можно ли получить \emph{формально проверенную безусловную}
+теорему, состыковав её с формальным доказательством GRH. Для этого недостаточно, чтобы гипотеза
+была «по смыслу та же»: формулировки должны совпадать буквально, иначе Lean не примет
+подстановку. Поэтому формулировка GRH была скопирована из~\cite{RHrepo} без изменений.
+
+\subsection{Структура библиотеки}
+
+Разбиение на файлы повторяет шаги процедуры (таблица~\ref{tab:files}).
+
+\begin{table}[h]
+\centering
+\caption{Файлы формализации}\label{tab:files}
+\small
+\begin{tabular}{llr>{\raggedright\arraybackslash}p{5.3cm}}
+\toprule
+№ & \textbf{Файл} & \textbf{Строк} & \textbf{Содержание}\\
+\midrule
+1 & \lean{LBound.lean} & 176 & утверждение~\ref{prop:Lbound}\\
+2 & \lean{LogDeriv.lean} & 262 & голоморфный логарифм в круге, утверждение~\ref{prop:logderiv}\\
+3 & \lean{Kernel.lean} & 150 & утверждение~\ref{prop:perron}\\
+4 & \lean{ContourShift.lean} & 77 & утверждение~\ref{prop:shift}\\
+5 & \lean{Explicit.lean} & 324 & теорема~\ref{thm:explicit}\\
+6 & \lean{Main.lean} & 214 & теорема~\ref{thm:main}\\
+7 & \lean{Legendre.lean} & 73 & следствие~\ref{cor:legendre}\\
+8 & \lean{unconditional/Unconditional.lean} & 26 & стыковка с доказательством GRH\\
+\midrule
+ & Итого & 1\,302 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Используются Lean \lean{v4.37.0-rc1} и Mathlib на коммите \lean{31ce06ea}, тот же, что и в
+формализации GRH. Совпадение коммитов выбрано намеренно: иначе определения $L$-функций и
+характеров в двух проектах могли бы разойтись, и стыковка потребовала бы переходников.
+
+\subsection{Адаптация архитектуры}
+
+Первоначально предполагалось строить библиотеку прямо поверх репозитория~\cite{RHrepo},
+импортируя готовую теорему GRH. От этого варианта было решено отказаться. Сборка
+300\,000-строчного доказательства со всеми зависимостями в нашем окружении оказалась
+недоступна, но и по существу такая архитектура хуже: она связывает проверку 1\,300 строк
+следствий с проверкой всего доказательства GRH. Взамен GRH вынесена в явную гипотезу
+\lean{hGRH : DirichletLNonvanishingRightOfHalf}, а стыковка с доказательством Алпёге занимает
+отдельный подпроект из одной строки по существу:
+\begin{center}
+\lean{exists\_nonresidue\_le LFunction\_ne\_zero\_of\_half\_lt\_re}.
+\end{center}
+Такая архитектура даёт три преимущества: библиотеку можно проверить за минуты; её результаты
+остаются осмысленными, даже если статус доказательства GRH изменится; общие компоненты
+(утверждения~\ref{prop:Lbound}, \ref{prop:perron}, \ref{prop:shift}) не зависят от GRH и могут
+быть перенесены в Mathlib.
+
+Из той же логики выбиралась схема доказательства (таблица~\ref{tab:compare}). Явная формула с
+нулями дала бы точный показатель~2, но потребовала бы формализовать подсчёт нулей $L$-функций,
+что по объёму сопоставимо со всей текущей работой. Мы стремились к разумному балансу между силой
+результата и объёмом формализации и выбрали вариант, который достаточен для гипотезы Виноградова.
+
+\subsection{Результаты}
+
+\begin{itemize}
+\item Все утверждения раздела~3 формализованы полностью: 1\,302 строки, 0 \lean{sorry}.
+\item Команда \lean{\#print axioms} для каждой теоремы показывает только \lean{propext},
+\lean{Classical.choice}, \lean{Quot.sound}.
+\item Константа в оценке~\eqref{eq:logderiv} явная и равномерная: $320/\delta^2$. Константа
+в~\eqref{eq:explicit} тоже явная: $25600/(\pi\delta^2)$.
+\item Итоговая константа $C$ в~\eqref{eq:main} существует, но неэффективна.
+\item Безусловная версия типизирована против формулировки~\cite{RHrepo}, но полностью не
+собрана (подробнее в приложении~\ref{app:checks}).
+\end{itemize}
+
+Для наглядности: по явной оценке Баха для простого $p$ порядка $10^{100}$ невычет найдётся
+среди первых $2(\ln10^{100})^2\approx106\,000$ чисел, тогда как безусловная оценка Бёрджесса
+даёт лишь границу порядка $10^{15}$. Наша теорема гарантирует тот же полилогарифмический
+порядок роста, но без явного числа.
+
+%=====================================================================
+\section{Заключение}
+
+В рамках данной работы получен полный формальный вывод классического следствия GRH (оценки
+наименьшего невычета характера Дирихле) в Lean~4, с формулировкой гипотезы, буквально
+совпадающей с доказанной в 2026 году теоремой Алпёге.
+
+От классической схемы с суммой по нулям мы осознанно отказались в пользу ядра $1/s^2$ и сдвига
+контура. Это избавило от подсчёта нулей ценой потери $\varepsilon$ в показателе. От
+архитектуры «поверх готового доказательства» отказались в пользу GRH как явной гипотезы, что
+сделало библиотеку лёгкой и независимо проверяемой.
+
+Итог: при GRH наименьший квадратичный невычет по модулю $p$ не превосходит
+$C_\varepsilon(\log p)^{2+\varepsilon}$, это проверено ядром Lean и вместе с доказательством
+Алпёге даёт безусловный результат, надёжный ровно настолько, насколько надёжно это доказательство.
+
+%=====================================================================
+\begin{thebibliography}{99}
+\bibitem{Alpoge} L.~Alp\"oge. A proof of the Riemann hypothesis (with Claude). Lean formalization
+and remark, 20 November 2026. \url{https://alpo.ge/remark.pdf}.
+\bibitem{RHrepo} Lean community. riemann-hypothesis: cleaned-up Lean formalization of the 2026
+proofs of RH and GRH for Dirichlet $L$-functions.
+\url{https://github.com/leanprover-community/riemann-hypothesis}, коммит \texttt{f38b363}.
+\bibitem{Ankeny} N.~C.~Ankeny. The least quadratic non residue. Annals of Mathematics, 55
+(1952), 65--72.
+\bibitem{Bach} E.~Bach. Explicit bounds for primality testing and related problems. Mathematics
+of Computation, 55 (1990), 355--380.
+\bibitem{Burgess} D.~A.~Burgess. The distribution of quadratic residues and non-residues.
+Mathematika, 4 (1957), 106--112.
+\bibitem{Miller} G.~L.~Miller. Riemann's hypothesis and tests for primality. Journal of Computer
+and System Sciences, 13 (1976), 300--317.
+\bibitem{Montgomery} H.~L.~Montgomery. Topics in Multiplicative Number Theory. Lecture Notes in
+Mathematics, 227. Springer, 1971.
+\bibitem{Vinogradov} I.~M.~Vinogradov. Sur la distribution des r\'esidus et des non-r\'esidus des
+puissances. Журнал Физ.-мат.\ общества Пермского университета, 1 (1918), 94--96.
+\bibitem{Mathlib} The Mathlib Community. The Lean mathematical library. CPP 2020.
+\url{https://github.com/leanprover-community/mathlib4}.
+\end{thebibliography}
+
+%=====================================================================
+\appendix
+
+\section{Окружение и воспроизведение}
+
+\begin{table}[h]
+\centering
+\caption{Окружение сборки}
+\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Компонент} & \textbf{Версия}\\
+\midrule
+Lean & \lean{leanprover/lean4:v4.37.0-rc1}\\
+Mathlib & \lean{31ce06eaadf4a200c0e1407c5f10953cf606b8f8}\\
+Формализация GRH & \lean{leanprover-community/riemann-hypothesis}, \lean{f38b363}\\
+Лицензия & Apache 2.0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Сборка условной части: \lean{lake exe cache get}, затем \lean{lake build} в корне репозитория.
+Безусловная часть собирается из каталога \lean{unconditional/} и требует сборки или кэша
+формализации GRH.
+
+\section{Проверки}\label{app:checks}
+
+\begin{table}[h]
+\centering
+\caption{Выполненные проверки}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{6.5cm}>{\raggedright\arraybackslash}p{8cm}}
+\toprule
+\textbf{Проверка} & \textbf{Результат}\\
+\midrule
+\lean{lake build} условной библиотеки & Успешно, 0 \lean{sorry}\\
+\lean{\#print axioms} для всех теорем раздела 3 & Только \lean{propext}, \lean{Classical.choice},
+\lean{Quot.sound}\\
+Сравнение формулировки GRH с \lean{Statements.lean} из~\cite{RHrepo} & Текст совпадает\\
+Подстановка формулировки~\cite{RHrepo} в наши теоремы & Типизируется (проверено с формулировкой,
+объявленной как аксиома в тестовом файле)\\
+Полная сборка \lean{unconditional/} & \textbf{Не выполнялась}: требует сборки доказательства GRH\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Устойчивость к ослаблению предпосылок}
+
+Отметим, что GRH используется в доказательстве только в полуплоскости
+$\Re s>\tfrac12+\tfrac\delta2$. Поэтому схема устойчива к ослаблению гипотезы. Если известно
+лишь, что $L(s,\chi)\ne0$ при $\Re s>\sigma_0$ для некоторого $\sigma_0\in[\tfrac12,1)$, то те же
+шаги дают $n(\chi)\le C(\log q)^{1/(1-\sigma_0)+\varepsilon}$. При $\sigma_0=\tfrac12$ это
+теорема~\ref{thm:main}. Это замечание не формализовано, но в коде оно сводится к замене
+константы $\tfrac12$ на $\sigma_0$ в шагах 2 и 4.
+
+Чувствительность к выбору $\delta$ тоже прозрачна: константа $C_\delta=25600/(\pi\delta^2)$
+растёт при $\delta\to0$, а показатель $2+\varepsilon$ при этом убывает к~2. Компромисс между
+показателем и константой и есть цена отказа от суммы по нулям.
+
+\section{Ограничения и направления дальнейших исследований}\label{sec:limits}
+
+Важно подчеркнуть, что потеря $\varepsilon$ в показателе не является ни ошибкой формализации, ни
+следствием небрежности: это ожидаемое свойство выбранной схемы, которая не опускается до
+критической прямой. Мы трактуем её как границу разрешающей способности метода «сдвиг контура
+без нулей», а не как содержательное ограничение на $n(p)$.
+
+\begin{itemize}
+\item \textbf{Показатель.} Чтобы получить точный показатель Анкени $(\log q)^2$ и явную
+константу Баха, нужна явная формула с суммой по нулям и оценка
+$N(T,\chi)\ll T\log(qT)$. Это естественный следующий шаг; он же нужен для большинства других
+следствий GRH.
+\item \textbf{Эффективность.} Замена теоремы о простых числах на явную нижнюю оценку Чебышёва
+для $\theta(x)$ сделала бы $C_\varepsilon$ вычислимой.
+\item \textbf{Статус GRH.} Безусловные результаты ровно настолько надёжны, насколько надёжна
+формализация Алпёге: она проверена ядром Lean, но не рецензирована.
+\item \textbf{Безусловная сборка.} Подпроект \lean{unconditional/} нужно полностью собрать вместе
+с формализацией GRH. Мы проверили только типизацию стыковки.
+\item \textbf{Другие следствия.} Детерминированный тест Соловея--Штрассена или Миллера
+(свидетель Эйлера $\le C(\log n)^{2+\varepsilon}$ следует из теоремы~\ref{thm:main}
+применением к характеру, тривиальному на подгруппе «лжецов»), наименьшее простое в
+арифметической прогрессии, $\psi(x;q,a)$ с остатком $x^{1/2+\varepsilon}$.
+\item \textbf{Mathlib.} Утверждения~\ref{prop:Lbound}, \ref{prop:perron}, \ref{prop:shift} и
+голоморфный логарифм в круге имеют общий характер и могут быть предложены в Mathlib.
+\end{itemize}
+
+\end{document}

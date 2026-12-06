@@ -1,0 +1,20 @@
+# Combines this library with the Lean proof of GRH for Dirichlet L-functions
+# (Alpöge, 2026; community-maintained at leanprover-community/riemann-hypothesis).
+# Building it requires building (or fetching the cache of) that proof; see README.md.
+name = "GRHConsequencesUnconditional"
+defaultTargets = ["Unconditional"]
+
+[leanOptions]
+autoImplicit = false
+
+[[require]]
+name = "GRHConsequences"
+path = ".."
+
+[[require]]
+name = "GRH"
+git = "https://github.com/leanprover-community/riemann-hypothesis"
+rev = "f38b36337eb43acb85e369813a16d3f609aef178"
+
+[[lean_lib]]
+name = "Unconditional"
