@@ -88,7 +88,6 @@ lake build
 | `GRHConsequences/Legendre.lean` | the least quadratic non-residue |
 | `unconditional/` | the combination with the Lean proof of GRH |
 | `paper/` | the paper: `paper.tex` (Russian, main) and `paper-en.tex` (English) |
-| `.claude/skills/analiticheskaya-zapiska/` | the writing-style skill used to write the Russian paper |
 
 ## Кратко по-русски
 
